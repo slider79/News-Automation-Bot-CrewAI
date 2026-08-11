@@ -1,0 +1,8 @@
+# What the Vercel function needs, and nothing else.
+#
+# This deployment is the control panel: it dispatches runs and reads their
+# history. The crew's dependencies are in requirements-crew.txt and are
+# installed by the GitHub Actions workflow, not here.
+fastapi>=0.110
+httpx>=0.27
+pydantic>=2.6
