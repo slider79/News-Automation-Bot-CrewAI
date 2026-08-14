@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 from ..config import ConfigError, optional, redact, require
 from ..models import NewsItem
@@ -66,18 +67,7 @@ def _authorised_session():
             "google-auth is not installed. It is in requirements-crew.txt."
         ) from None
 
-    raw = require(
-        "GOOGLE_SERVICE_ACCOUNT_JSON",
-        "Paste the whole service account JSON key file into the variable.",
-    )
-
-    try:
-        info = json.loads(raw)
-    except json.JSONDecodeError:
-        raise ConfigError(
-            "GOOGLE_SERVICE_ACCOUNT_JSON is not valid JSON. Paste the key file "
-            "exactly as downloaded, including the braces."
-        ) from None
+    info = _key_material()
 
     try:
         credentials = service_account.Credentials.from_service_account_info(
@@ -87,6 +77,58 @@ def _authorised_session():
         raise ConfigError(f"The service account key was rejected: {redact(str(exc))}") from None
 
     return AuthorizedSession(credentials)
+
+
+def _key_material() -> dict:
+    """Load the service account key, from a file path or from the variable.
+
+    Two ways in, because the two places this runs want different things. A
+    GitHub Actions secret holds the key file happily, newlines and all, so
+    pasting it in is the natural thing there. A .env file is read a line at a
+    time, so the same paste would silently truncate at the first newline, and
+    the fix is either to flatten the JSON onto one line or, far easier, to
+    point GOOGLE_SERVICE_ACCOUNT_FILE at the file you downloaded.
+    """
+    path = optional("GOOGLE_SERVICE_ACCOUNT_FILE")
+    if path:
+        try:
+            raw = Path(path).expanduser().read_text(encoding="utf-8-sig")
+        except OSError:
+            raise ConfigError(
+                f"GOOGLE_SERVICE_ACCOUNT_FILE points at {path}, which cannot be read. "
+                "Use the path to the JSON key file you downloaded."
+            ) from None
+        source = "The file GOOGLE_SERVICE_ACCOUNT_FILE points at is"
+    else:
+        raw = require(
+            "GOOGLE_SERVICE_ACCOUNT_JSON",
+            "Paste the whole service account JSON key file into it, or set "
+            "GOOGLE_SERVICE_ACCOUNT_FILE to the path of that file instead.",
+        )
+        source = "GOOGLE_SERVICE_ACCOUNT_JSON is"
+
+    try:
+        info = json.loads(raw)
+    except json.JSONDecodeError:
+        hint = ""
+        if not path and not raw.rstrip().endswith("}"):
+            # The single most likely cause, and invisible otherwise: a .env file
+            # is read line by line, so a pretty printed key stops at line one.
+            hint = (
+                " It looks truncated, which happens when a multi line key is put "
+                "in a .env file. Put the JSON on one line, or set "
+                "GOOGLE_SERVICE_ACCOUNT_FILE to the file path instead."
+            )
+        raise ConfigError(f"{source} not valid JSON.{hint}") from None
+
+    if not isinstance(info, dict) or "client_email" not in info:
+        raise ConfigError(
+            "That JSON is not a service account key. The right file has "
+            "client_email and private_key in it, and is the one downloaded from "
+            "Keys, Add key, Create new key, JSON."
+        )
+
+    return info
 
 
 def _ensure_header(session, sheet_id: str, tab: str) -> None:

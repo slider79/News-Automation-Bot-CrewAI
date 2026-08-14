@@ -407,6 +407,42 @@ def test_sheets_skips_the_header_when_present():
     check([c["method"] for c in session.calls] == ["GET", "POST"], "it goes straight to appending")
 
 
+def test_sheets_key_can_come_from_a_file_or_the_variable():
+    print("\nThe service account key loads from a file path or from the variable")
+    from newsbot.core.sheets import _key_material
+
+    key = {"client_email": "bot@project.iam.gserviceaccount.com", "private_key": "x"}
+
+    with with_env(GOOGLE_SERVICE_ACCOUNT_FILE=None, GOOGLE_SERVICE_ACCOUNT_JSON=json.dumps(key)):
+        check(_key_material()["client_email"] == key["client_email"], "the variable works")
+
+    path = ROOT / "tests" / "_tmp_key.json"
+    path.write_text(json.dumps(key, indent=2), encoding="utf-8")
+    try:
+        with with_env(GOOGLE_SERVICE_ACCOUNT_FILE=str(path), GOOGLE_SERVICE_ACCOUNT_JSON=None):
+            check(_key_material()["client_email"] == key["client_email"], "a file path works")
+            check(True, "and a pretty printed file with newlines is fine that way")
+    finally:
+        path.unlink(missing_ok=True)
+
+    # The failure this exists to explain: a .env is read a line at a time, so a
+    # multi line key pasted into one arrives cut off at the opening brace.
+    with with_env(GOOGLE_SERVICE_ACCOUNT_FILE=None, GOOGLE_SERVICE_ACCOUNT_JSON="{"):
+        try:
+            _key_material()
+            check(False, "should raise")
+        except ConfigError as exc:
+            check("truncated" in str(exc), "a truncated key is named as truncated")
+            check("one line" in str(exc), "and the fix is given")
+
+    with with_env(GOOGLE_SERVICE_ACCOUNT_FILE=None, GOOGLE_SERVICE_ACCOUNT_JSON='{"web": {}}'):
+        try:
+            _key_material()
+            check(False, "should raise")
+        except ConfigError as exc:
+            check("not a service account key" in str(exc), "the wrong JSON file is caught")
+
+
 def test_sheets_explains_a_permission_error():
     print("\nThe most common Sheets failure is sharing, so it is named")
     with with_env(GOOGLE_SHEETS_ID="sheet-123"):
@@ -563,6 +599,7 @@ if __name__ == "__main__":
         test_slack_uses_the_webhook_when_there_is_no_token,
         test_sheets_writes_a_header_then_the_rows,
         test_sheets_skips_the_header_when_present,
+        test_sheets_key_can_come_from_a_file_or_the_variable,
         test_sheets_explains_a_permission_error,
         test_an_agent_cannot_supply_the_news,
         test_settings_default_to_motorcycles,

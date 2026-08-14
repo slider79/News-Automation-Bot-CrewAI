@@ -92,6 +92,8 @@ All four services have a free tier. The pipeline runs with whatever subset you c
 
 **Google Sheets**, for the record. In Google Cloud, enable the Sheets API, create a service account, and download a JSON key. Then the step everyone misses: open your spreadsheet, press Share, and give the service account's `client_email` address **Editor** access. A service account has no access to your files simply because you created it.
 
+The key can be supplied two ways, because the two places this runs want different things. In GitHub Actions, `GOOGLE_SERVICE_ACCOUNT_JSON` holds the key file pasted in exactly as downloaded, newlines and all. Locally, set `GOOGLE_SERVICE_ACCOUNT_FILE` to the path of that file instead: a `.env` is read one line at a time, so a pretty printed key pasted into it would silently stop at the first newline. If that happens anyway, the error says so rather than reporting invalid JSON and leaving you to work out why.
+
 ---
 
 ## Deploying
