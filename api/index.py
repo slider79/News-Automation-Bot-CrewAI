@@ -248,17 +248,24 @@ async def any_get(request: Request):
     if action == "runs":
         return await runs()
     if action == "debug":
-        # Left in deliberately. It reports no secrets, only how the request
-        # arrived, which is the one thing that cannot be checked from outside.
+        # Reports how the request arrived, which is the one thing about this
+        # deployment that cannot be checked from outside it.
+        #
+        # The header list is an allowlist, and it has to be. The first version
+        # returned every x-vercel-* header, which on Vercel includes
+        # x-vercel-oidc-token: a signed JWT identifying the project, usable for
+        # federating into cloud providers. A public endpoint handed it to
+        # anyone who asked. "Only platform headers" is not the same as "no
+        # secrets", and a deny list would have to be right about every header
+        # Vercel adds in future, which is not a bet worth taking.
         return JSONResponse(
             {
                 "path_seen": request.url.path,
                 "root_path": request.scope.get("root_path", ""),
                 "raw_path": str(request.scope.get("raw_path", b"") or b"", "utf-8", "replace"),
-                "vercel_headers": {
-                    name: value
-                    for name, value in request.headers.items()
-                    if name.lower().startswith("x-vercel")
+                "routing": {
+                    name: request.headers.get(name, "")
+                    for name in ("x-vercel-id", "x-vercel-deployment-url", "x-matched-path")
                 },
             }
         )

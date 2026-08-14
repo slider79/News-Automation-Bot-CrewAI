@@ -10,7 +10,7 @@ Three agents collaborate once a day: one finds the day's news on a topic, one ed
 ![Vercel](https://img.shields.io/badge/panel-Vercel-333333)
 ![Actions](https://img.shields.io/badge/schedule-GitHub_Actions-4b3b8f)
 
-**Live panel:** _add your Vercel URL here after deploying_
+**Live panel:** [news-automation-bot-crew-ai.vercel.app](https://news-automation-bot-crew-ai.vercel.app)
 
 ---
 
@@ -128,6 +128,12 @@ APP_SECRET          = optional, see below
 ```
 
 Create the token under **GitHub, Settings, Developer settings, Personal access tokens, Fine grained**. Grant it **Actions: Read and write** on this repository alone. It is called `GH_TOKEN` because `GITHUB_` is a reserved prefix on some hosts, though the app reads either name.
+
+**The routing does not work the way the config suggests.** `vercel.json` rewrites every path to the one function, and that rewrite *replaces* the path rather than preserving it: deployed, a request to `/` arrives at the function as `/api/index`, and so does everything else. The first deployment therefore answered every url, including `/api/index` itself, with FastAPI's own 404, which looks like a dead site and is actually a running app that has been handed a path it has no route for.
+
+Rather than guess which path Vercel passes, [`api/index.py`](api/index.py) declares the tidy routes and then a pair of catch-alls that decide from an `action` query parameter, which rewrites do preserve. The page sends both, so it works whichever survives, and running it locally still uses the real routes. `?action=debug` reports how a request arrived, which is the one thing about the deployment that cannot be checked from outside it.
+
+That debug endpoint is also a small lesson. Its first version returned every `x-vercel-*` header, on the reasoning that platform headers are not secrets. They are: the set includes `x-vercel-oidc-token`, a signed JWT identifying the project which can be federated into cloud providers, and a public endpoint was handing it to anyone who asked. It now reports an allowlist of three routing headers. A deny list would have had to stay right about every header Vercel adds in future.
 
 **Two things to know before the button works.**
 

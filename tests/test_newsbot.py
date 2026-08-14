@@ -539,6 +539,37 @@ def test_redaction():
 # ---- the web app -----------------------------------------------------------
 
 
+def test_debug_endpoint_leaks_no_credentials():
+    """A public endpoint that echoed platform headers gave away a real token.
+
+    The first version returned every x-vercel-* header. On Vercel that set
+    includes x-vercel-oidc-token, a signed JWT identifying the project, which
+    was then served to anyone who asked for it.
+    """
+    print("\nThe debug endpoint reports routing only, never a credential")
+    sys.path.insert(0, str(ROOT / "api"))
+    import index
+    from fastapi.testclient import TestClient
+
+    client = TestClient(index.app)
+    response = client.get(
+        "/api/index?action=debug",
+        headers={
+            "x-vercel-id": "bom1::abc",
+            "x-vercel-oidc-token": "eyJhbGciOiJSUzI1NiJ9.SECRET_TOKEN_VALUE",
+            "x-vercel-proxy-signature": "Bearer SECRET_SIGNATURE_VALUE",
+            "x-vercel-internal-intra-session": "SECRET_SESSION_VALUE",
+        },
+    )
+    body = response.text
+
+    check(response.status_code == 200, "it answers")
+    check("bom1::abc" in body, "the request id is reported, which is the useful part")
+    for secret in ("SECRET_TOKEN_VALUE", "SECRET_SIGNATURE_VALUE", "SECRET_SESSION_VALUE"):
+        check(secret not in body, f"{secret.split('_')[1].lower()} header is not echoed")
+    check("oidc" not in body.lower(), "the oidc token is not present under any name")
+
+
 def test_topic_input_is_sanitised():
     print("\nA typed topic cannot become shell syntax in the workflow")
     sys.path.insert(0, str(ROOT / "api"))
@@ -604,6 +635,7 @@ if __name__ == "__main__":
         test_an_agent_cannot_supply_the_news,
         test_settings_default_to_motorcycles,
         test_redaction,
+        test_debug_endpoint_leaks_no_credentials,
         test_topic_input_is_sanitised,
         test_crew_wiring,
     ):
