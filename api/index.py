@@ -17,7 +17,7 @@ import os
 import re
 
 import httpx
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
@@ -215,6 +215,56 @@ async def index() -> HTMLResponse:
     return HTMLResponse(PAGE)
 
 
+# ---------------------------------------------------------------------------
+# Path independent dispatch
+#
+# The routes above are the real ones and are what a local run uses. On Vercel
+# they were never reached: every request, including /api/index itself, came
+# back as this app's own 404, which means the path the function receives is not
+# the path the browser asked for. A rewrite that sends /(.*) to one function
+# does not necessarily hand that function the original path.
+#
+# Rather than guess at which path it does get, the handlers below match any
+# path at all and decide from the `action` query parameter, which rewrites do
+# preserve. The page calls its endpoints with both the tidy path and the
+# parameter, so whichever survives, the right thing happens.
+# ---------------------------------------------------------------------------
+@app.post("/{_path:path}", include_in_schema=False)
+async def any_post(
+    request: Request,
+    body: RunRequest,
+    x_app_secret: str | None = Header(default=None),
+):
+    if request.query_params.get("action") != "run" and not request.url.path.endswith("/run"):
+        raise HTTPException(status_code=404, detail="Not found.")
+    return await run(body, x_app_secret)
+
+
+@app.get("/{_path:path}", include_in_schema=False)
+async def any_get(request: Request):
+    action = request.query_params.get("action")
+    if action == "health":
+        return await health()
+    if action == "runs":
+        return await runs()
+    if action == "debug":
+        # Left in deliberately. It reports no secrets, only how the request
+        # arrived, which is the one thing that cannot be checked from outside.
+        return JSONResponse(
+            {
+                "path_seen": request.url.path,
+                "root_path": request.scope.get("root_path", ""),
+                "raw_path": str(request.scope.get("raw_path", b"") or b"", "utf-8", "replace"),
+                "vercel_headers": {
+                    name: value
+                    for name, value in request.headers.items()
+                    if name.lower().startswith("x-vercel")
+                },
+            }
+        )
+    return HTMLResponse(PAGE)
+
+
 PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -371,7 +421,7 @@ function stateOf(run) {
 
 async function loadConfig() {
   try {
-    const res = await fetch("/api/health");
+    const res = await fetch("/api/health?action=health");
     const cfg = await res.json();
     needsSecret = cfg.passphrase_required;
     $("secret-row").hidden = !needsSecret;
@@ -390,7 +440,7 @@ async function loadConfig() {
 
 async function loadRuns() {
   try {
-    const res = await fetch("/api/runs");
+    const res = await fetch("/api/runs?action=runs");
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       $("runs").innerHTML =
@@ -426,7 +476,7 @@ async function start() {
     const headers = { "Content-Type": "application/json" };
     if (needsSecret) headers["X-App-Secret"] = $("secret").value;
 
-    const res = await fetch("/api/run", {
+    const res = await fetch("/api/run?action=run", {
       method: "POST",
       headers,
       body: JSON.stringify({ topic: $("topic").value }),
