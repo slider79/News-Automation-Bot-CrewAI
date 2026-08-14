@@ -57,6 +57,32 @@ def _load_dotenv() -> None:
             os.environ[key] = value
 
 
+def _preflight() -> None:
+    """Say which credentials are present before spending time on a run.
+
+    Booleans only, never a value. When the only way to test this is a workflow
+    run, knowing at second three that Slack is unconfigured beats finding out
+    at the end of an agent transcript.
+    """
+    groups = {
+        "search (Serper)": ["SERPER_API_KEY"],
+        "summarising (Groq)": ["GROQ_API_KEY"],
+        "Slack": ["SLACK_BOT_TOKEN", "SLACK_WEBHOOK_URL"],
+        "Google Sheets": ["GOOGLE_SHEETS_ID"],
+        "Sheets key": ["GOOGLE_SERVICE_ACCOUNT_JSON", "GOOGLE_SERVICE_ACCOUNT_FILE"],
+    }
+
+    print("Configuration:")
+    for label, names in groups.items():
+        present = [name for name in names if (os.environ.get(name) or "").strip()]
+        state = f"set ({', '.join(present)})" if present else "not set"
+        print(f"  {label:22} {state}")
+
+    if os.environ.get("SLACK_BOT_TOKEN") and not os.environ.get("SLACK_CHANNEL"):
+        print("  note: SLACK_BOT_TOKEN is set but SLACK_CHANNEL is missing")
+    print()
+
+
 def _write_step_summary(report: dict) -> None:
     """Put the digest on the workflow's summary page, where it is readable."""
     path = os.environ.get("GITHUB_STEP_SUMMARY")
@@ -113,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
 
     _use_utf8_output()
     _load_dotenv()
+    _preflight()
 
     topic = args.topic.strip() or None
     report = run_direct(topic) if args.direct else run_crew(topic, verbose=not args.quiet)

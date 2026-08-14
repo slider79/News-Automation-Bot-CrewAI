@@ -15,6 +15,18 @@ on:
         required: false
         default: "motorcycles"
         type: string
+      mode:
+        # Running the four tools in a fixed order takes the agents out of the
+        # picture entirely. If direct works and crew does not, the credentials
+        # are fine and the problem is orchestration, which is worth knowing
+        # before reading a long agent transcript.
+        description: "crew runs the agents, direct runs the tools in order"
+        required: false
+        default: "crew"
+        type: choice
+        options:
+          - crew
+          - direct
 
 # A second run while one is in flight would post the same digest twice.
 concurrency:
@@ -58,7 +70,13 @@ jobs:
           # Passed through the environment rather than interpolated into the
           # command, so the topic is data and can never become shell syntax.
           NEWS_TOPIC: ${{ inputs.topic }}
-        run: python run_pipeline.py
+          RUN_MODE: ${{ inputs.mode }}
+        run: |
+          if [ "$RUN_MODE" = "direct" ]; then
+            python run_pipeline.py --direct
+          else
+            python run_pipeline.py
+          fi
 
       - name: Keep the report
         if: always()
