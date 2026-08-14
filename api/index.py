@@ -1,4 +1,4 @@
-"""The Vercel app: a control panel for the pipeline.
+﻿"""The Vercel app: a control panel for the pipeline.
 
 It does not run the crew. CrewAI and its dependencies are far larger than a
 serverless function is allowed to be, and a full run takes longer than a
@@ -27,6 +27,17 @@ MAX_TOPIC_LENGTH = 80
 TIMEOUT_SECONDS = 20
 
 app = FastAPI(title="News Automation Bot", docs_url=None, redoc_url=None)
+
+# Nothing this app returns should be cached. Vercel runs with rewrite caching
+# on, and every answer here is either live state, the run history, or a
+# diagnostic. A stale run list is merely confusing; a stale diagnostic is
+# actively misleading, which cost some time when a fixed response kept coming
+# back with the old body.
+NO_STORE = {"Cache-Control": "no-store, max-age=0"}
+
+
+def json_response(payload: dict, status_code: int = 200) -> JSONResponse:
+    return JSONResponse(payload, status_code=status_code, headers=NO_STORE)
 
 
 # ---------------------------------------------------------------------------
@@ -121,7 +132,7 @@ class RunRequest(BaseModel):
 # ---------------------------------------------------------------------------
 @app.get("/api/health")
 async def health() -> JSONResponse:
-    return JSONResponse(
+    return json_response(
         {
             "ok": True,
             "repository_configured": bool(_env("GITHUB_REPOSITORY")),
@@ -150,7 +161,7 @@ async def run(request: RunRequest, x_app_secret: str | None = Header(default=Non
             raise HTTPException(status_code=502, detail="Could not reach GitHub.") from None
 
     if response.status_code == 204:
-        return JSONResponse({"ok": True, "topic": topic})
+        return json_response({"ok": True, "topic": topic})
 
     raise HTTPException(status_code=502, detail=_explain_dispatch(response.status_code, ref))
 
@@ -192,7 +203,7 @@ async def runs():
         )
 
     payload = response.json().get("workflow_runs") or []
-    return JSONResponse(
+    return json_response(
         {
             "runs": [
                 {
@@ -212,7 +223,7 @@ async def runs():
 
 @app.get("/", response_class=HTMLResponse)
 async def index() -> HTMLResponse:
-    return HTMLResponse(PAGE)
+    return HTMLResponse(PAGE, headers=NO_STORE)
 
 
 # ---------------------------------------------------------------------------
@@ -258,7 +269,7 @@ async def any_get(request: Request):
         # anyone who asked. "Only platform headers" is not the same as "no
         # secrets", and a deny list would have to be right about every header
         # Vercel adds in future, which is not a bet worth taking.
-        return JSONResponse(
+        return json_response(
             {
                 "path_seen": request.url.path,
                 "root_path": request.scope.get("root_path", ""),
@@ -269,7 +280,7 @@ async def any_get(request: Request):
                 },
             }
         )
-    return HTMLResponse(PAGE)
+    return HTMLResponse(PAGE, headers=NO_STORE)
 
 
 PAGE = """<!doctype html>
