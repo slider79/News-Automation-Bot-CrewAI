@@ -119,7 +119,7 @@ def _write_step_summary(report: dict) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Run the news pipeline once.")
+    parser = argparse.ArgumentParser(description="File one dispatch.")
     parser.add_argument(
         "--topic",
         default="",

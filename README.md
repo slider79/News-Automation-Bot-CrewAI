@@ -1,8 +1,10 @@
-# News Automation Bot
+# Dispatch
 
 **An autonomous newsroom assistant, built with CrewAI · By Shuja Jamal**
 
 Three agents collaborate once a day: one finds the day's news on a topic, one edits it into a short digest, and one delivers that digest to Slack and records it in a spreadsheet. Nobody has to press anything. When you do want to press something, there is a web page with a topic box and a **Run now** button.
+
+A dispatch is a report filed from the field, which is what this sends. It is also what GitHub calls the thing the button does.
 
 ![CrewAI](https://img.shields.io/badge/agents-CrewAI-1f4e79)
 ![Groq](https://img.shields.io/badge/llm-Groq-8b3a2b)

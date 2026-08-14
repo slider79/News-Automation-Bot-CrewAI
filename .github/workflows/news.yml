@@ -1,4 +1,4 @@
-name: News pipeline
+name: Dispatch
 
 # Two ways in, which is the whole automation story:
 #   schedule          once a day, hands free

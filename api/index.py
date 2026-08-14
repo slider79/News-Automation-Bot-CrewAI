@@ -1,4 +1,4 @@
-﻿"""The Vercel app: a control panel for the pipeline.
+﻿"""Dispatch: the control panel for the pipeline, deployed on Vercel.
 
 It does not run the crew. CrewAI and its dependencies are far larger than a
 serverless function is allowed to be, and a full run takes longer than a
@@ -26,7 +26,7 @@ DEFAULT_TOPIC = "motorcycles"
 MAX_TOPIC_LENGTH = 80
 TIMEOUT_SECONDS = 20
 
-app = FastAPI(title="News Automation Bot", docs_url=None, redoc_url=None)
+app = FastAPI(title="Dispatch", docs_url=None, redoc_url=None)
 
 # Nothing this app returns should be cached. Vercel runs with rewrite caching
 # on, and every answer here is either live state, the run history, or a
@@ -288,7 +288,7 @@ PAGE = """<!doctype html>
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>News Automation Bot</title>
+<title>Dispatch</title>
 <meta name="description" content="An autonomous newsroom assistant: fetch, summarise, post to Slack, log to Sheets." />
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23191919'/%3E%3Crect x='14' y='16' width='36' height='4' fill='%23e8e6e3'/%3E%3Crect x='14' y='26' width='26' height='3' fill='%238b8783'/%3E%3Crect x='14' y='34' width='30' height='3' fill='%238b8783'/%3E%3Crect x='14' y='42' width='20' height='3' fill='%238b8783'/%3E%3C/svg%3E" />
 <style>
@@ -378,14 +378,14 @@ PAGE = """<!doctype html>
 </head>
 <body>
 <div class="wrap">
-  <h1>News Automation Bot</h1>
+  <h1>Dispatch</h1>
   <p class="sub">
     Three CrewAI agents find the day's news on a topic, summarise it, post it to
-    Slack and log it to a spreadsheet. It runs once a day on its own. Use this to
-    run it now.
+    Slack and log it to a spreadsheet. It files once a day on its own. Use this
+    to send one now.
   </p>
 
-  <div class="label">Run the pipeline</div>
+  <div class="label">File a dispatch</div>
   <div class="box row">
     <input id="topic" type="text" placeholder="motorcycles" autocomplete="off"
            maxlength="80" aria-label="Topic" />
@@ -405,7 +405,7 @@ PAGE = """<!doctype html>
   <div class="label">Configuration</div>
   <div class="box"><table id="config"><tr><td>Loading</td><td></td></tr></table></div>
 
-  <footer>By Shuja Jamal. The pipeline runs in GitHub Actions; this page starts it.</footer>
+  <footer>Dispatch, by Shuja Jamal. The crew runs in GitHub Actions; this page sends it out.</footer>
 </div>
 
 <script>
